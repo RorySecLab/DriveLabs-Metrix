@@ -1,0 +1,38 @@
+
+.root {
+    -fx-background-color: #111827;
+    -fx-font-family: "Arial";
+}
+
+.sidebar {
+    -fx-background-color: #0b1220;
+    -fx-padding: 25px 15px;
+    -fx-spacing: 12px;
+}
+
+.sidebar Button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #aab7ca;
+    -fx-font-size: 14px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 12px;
+    -fx-pref-width: 180px;
+    -fx-cursor: hand;
+}
+
+.sidebar Button:hover {
+    -fx-background-color: #1e293b;
+    -fx-text-fill: white;
+}
+
+/* 
+.sidebar Button:focused {
+    -fx-background-color: #1d4ed8;
+    -fx-text-fill: white;
+}
+*/
+
+.sidebar Button.selected {
+    -fx-background-color: #1d4ed8;
+    -fx-text-fill: white;
+}
