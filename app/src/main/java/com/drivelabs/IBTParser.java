@@ -6,6 +6,9 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+
+import com.drivelabs.calculations.LapData;
 
 public class IBTParser {
 	public static void main(String[] args) throws IOException {
@@ -31,13 +34,6 @@ public class IBTParser {
 		int numBuf = header.getInt(32);
 		int bufLen = header.getInt(36);
 		
-		System.out.println("IBT Version: " + version);
-		System.out.println("Tick Rate: " + tickRate);
-		System.out.println("Variables: " + numVars);
-		System.out.println("Buffer Length: " + bufLen);
-		System.out.println("Session Info Offset: " + sessionInfoOffset);
-		System.out.println("Variable Header Offset: " + varHeaderOffset);
-		
 		int speedOffset = -1;
 		int speedType = -1;
 		
@@ -58,12 +54,6 @@ public class IBTParser {
 		        nameBytes,
 		        StandardCharsets.US_ASCII
 		    ).replace("\u0000", "").trim();
-
-		    System.out.println(
-		        variableName + " | Type: " + varType
-		        + " | Offset: " + varOffset
-		        + " | Count: " + varCount
-		    );
 		    
 		    if (variableName.equals("Speed")) {
 		        speedOffset = varOffset;
@@ -96,8 +86,6 @@ public class IBTParser {
 
 			if (speedVariable != null) {
 
-			    System.out.println("\nFirst 10 Speed samples (km/h):");
-
 			    for (int i = 0; i < 10; i++) {
 
 			        double speed = getTelemetryValue(
@@ -107,8 +95,6 @@ public class IBTParser {
 			            bufLen,
 			            i
 			        );
-
-			        System.out.println(speed * 3.6);
 			    }
 			}
 			
@@ -120,30 +106,7 @@ public class IBTParser {
 				    numVars,
 				    "Throttle"
 				);
-			
-			
-
-				double maxThrottle = 0;
-
-				if (throttleVariable != null) {
-
-				    for (int i = 0; i < sessionRecordCount; i++) {
-
-				        double throttle = getTelemetryValue(
-				            header,
-				            throttleVariable,
-				            bufferOffset,
-				            bufLen,
-				            i
-				        );
-
-				        if (throttle > maxThrottle) {
-				            maxThrottle = throttle;
-				        }
-				    }
-
-				    System.out.printf("Maximum Throttle: %.2f%%%n", maxThrottle * 100);
-				}
+	
 				
 				// Braking Telemetry
 				
@@ -152,39 +115,12 @@ public class IBTParser {
 					    varHeaderOffset,
 					    numVars,
 					    "Brake"
-					);
-				
-				double maxBrake = 0;
-
-				if (brakeVariable != null) {
-
-				    for (int i = 0; i < sessionRecordCount; i++) {
-
-				        double brake = getTelemetryValue(
-				            header,
-				            brakeVariable,
-				            bufferOffset,
-				            bufLen,
-				            i
-				        );
-
-				        if (brake > maxBrake) {
-				            maxBrake = brake;
-				        }
-				    }
-
-				    System.out.printf(
-				        "Maximum Brake: %.2f%%%n",
-				        maxBrake * 100
-				    );
-				}
+					);	
 				
 				int brakingEvents = 0;
 				boolean isBraking = false;
 				double brakingStartSpeed = 0;
-
 				double brakingStartTime = 0;
-				
 
 				for (int i = 0; i < sessionRecordCount; i++) {
 
@@ -231,21 +167,91 @@ public class IBTParser {
 				        double averageDeceleration =
 				            ((brakingStartSpeed / 3.6) - (brakingEndSpeed / 3.6)) / duration;
 
-				        System.out.printf(
-				        	    "Event %d | Start: %.2fs | Duration: %.2fs | Speed: %.1f -> %.1f km/h | Lost: %.1f km/h | Avg Decel: %.2f m/s²%n",
-				        	    brakingEvents,
-				        	    brakingStartTime,
-				        	    duration,
-				        	    brakingStartSpeed,
-				        	    brakingEndSpeed,
-				        	    speedLost,
-				        	    averageDeceleration
-				        	);
 				    }
 				}
 
-				System.out.println("Total Braking Events: " + brakingEvents);
 				
+				// Lap calculator/finder
+				
+				TelemetryVariable lapVariable = findVariable(
+					    header,
+					    varHeaderOffset,
+					    numVars,
+					    "Lap"
+					);
+				
+				ArrayList<LapData> laps = extractLaps(
+					    header,
+					    lapVariable,
+					    bufferOffset,
+					    bufLen,
+					    sessionRecordCount
+					);
+
+					for (LapData lap : laps) {
+					    System.out.println(lap);
+					}
+
+					TelemetryVariable lapDistVariable = findVariable(
+					    header,
+					    varHeaderOffset,
+					    numVars,
+					    "LapDistPct"
+					);
+
+					
+					int previousLap = -1;
+
+					for (int i = 0; i < sessionRecordCount; i++) {
+
+					    int currentLap = (int) getTelemetryValue(
+					        header,
+					        lapVariable,
+					        bufferOffset,
+					        bufLen,
+					        i
+					    );
+
+					    if (currentLap != previousLap) {
+
+					        double sessionTime = header.getDouble(
+					            bufferOffset + (i * bufLen)
+					        );
+
+					        previousLap = currentLap;
+					    }
+					}
+					
+					int previousLapNumber = -1;
+					double previousLapTime = 0;
+
+					for (int i = 0; i < sessionRecordCount; i++) {
+
+					    int currentLap = (int) getTelemetryValue(
+					        header,
+					        lapVariable,
+					        bufferOffset,
+					        bufLen,
+					        i
+					    );
+
+					    double sessionTime = header.getDouble(
+					        bufferOffset + (i * bufLen)
+					    );
+
+					    if (currentLap > previousLapNumber) {
+
+					        if (previousLapNumber >= 1) {
+
+					            double lapDuration = sessionTime - previousLapTime;
+
+					            
+					        }
+
+					        previousLapNumber = currentLap;
+					        previousLapTime = sessionTime;
+					    }
+					}
 				
 	}
 	
@@ -317,4 +323,147 @@ public class IBTParser {
 		        );
 		    };
 		}
+	
+
+	private static ArrayList<LapData> extractLaps(
+    ByteBuffer data,
+    TelemetryVariable lapVariable,
+    int bufferOffset,
+    int bufferLength,
+    int sessionRecordCount) {
+
+	    ArrayList<LapData> laps = new ArrayList<>();
+	
+	    int previousLapNumber = -1;
+	    double previousLapTime = 0;
+	
+	    for (int i = 0; i < sessionRecordCount; i++) {
+	
+	        int currentLap = (int) getTelemetryValue(
+	            data,
+	            lapVariable,
+	            bufferOffset,
+	            bufferLength,
+	            i
+	        );
+	
+	        double sessionTime = data.getDouble(
+	            bufferOffset + (i * bufferLength)
+	        );
+	
+	        if (currentLap > previousLapNumber) {
+	
+	            if (previousLapNumber >= 1) {
+	
+	                double lapDuration = sessionTime - previousLapTime;
+	
+	                laps.add(new LapData(
+	                    previousLapNumber,
+	                    lapDuration
+	                ));
+	            }
+	
+	            previousLapNumber = currentLap;
+	            previousLapTime = sessionTime;
+	        }
+	    }
+	
+	    return laps;
+	}
+
+	
+
+	public static ArrayList<LapData> loadLaps(Path filePath)
+	        throws IOException {
+	
+	    byte[] fileData = Files.readAllBytes(filePath);
+	
+	    ByteBuffer data = ByteBuffer.wrap(fileData);
+	    data.order(ByteOrder.LITTLE_ENDIAN);
+	
+	    int numVars = data.getInt(24);
+	    int varHeaderOffset = data.getInt(28);
+	    int bufLen = data.getInt(36);
+	    int bufferOffset = data.getInt(52);
+	    int sessionRecordCount = data.getInt(140);
+	
+	    TelemetryVariable lapVariable = findVariable(
+	        data,
+	        varHeaderOffset,
+	        numVars,
+	        "Lap"
+	    );
+	
+	    if (lapVariable == null) {
+	        throw new IllegalStateException(
+	            "Lap telemetry variable not found."
+	        );
+	    }
+	
+	    return extractLaps(
+	        data,
+	        lapVariable,
+	        bufferOffset,
+	        bufLen,
+	        sessionRecordCount
+	    );
+	}
+
+
+	public static ArrayList<TelemetryPoint> loadBrakeData(
+	        Path filePath, int lapNumber) throws IOException {
+	
+	    byte[] fileData = Files.readAllBytes(filePath);
+	
+	    ByteBuffer data = ByteBuffer.wrap(fileData);
+	    data.order(ByteOrder.LITTLE_ENDIAN);
+	
+	    int numVars = data.getInt(24);
+	    int varHeaderOffset = data.getInt(28);
+	    int bufferLength = data.getInt(36);
+	    int bufferOffset = data.getInt(52);
+	    int sessionRecordCount = data.getInt(140);
+	
+	    TelemetryVariable lapVariable =
+	        findVariable(data, varHeaderOffset, numVars, "Lap");
+	
+	    TelemetryVariable distanceVariable =
+	        findVariable(data, varHeaderOffset, numVars, "LapDistPct");
+	
+	    TelemetryVariable brakeVariable =
+	        findVariable(data, varHeaderOffset, numVars, "Brake");
+	
+	    if (lapVariable == null || distanceVariable == null || brakeVariable == null) {
+	        throw new IllegalStateException("Required telemetry variable not found.");
+	    }
+	
+	    ArrayList<TelemetryPoint> points = new ArrayList<>();
+	
+	    for (int i = 0; i < sessionRecordCount; i++) {
+	
+	        int currentLap = (int) getTelemetryValue(
+	            data, lapVariable, bufferOffset, bufferLength, i
+	        );
+	
+	        if (currentLap == lapNumber) {
+	
+	            double distance = getTelemetryValue(
+	                data, distanceVariable, bufferOffset, bufferLength, i
+	            );
+	
+	            double brake = getTelemetryValue(
+	                data, brakeVariable, bufferOffset, bufferLength, i
+	            );
+	
+	            points.add(new TelemetryPoint(
+	                distance * 100,
+	                brake * 100
+	            ));
+	        }
+	    }
+	
+	    return points;
+	}
+
+	
 }

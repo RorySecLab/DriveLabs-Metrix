@@ -11,6 +11,12 @@ import javafx.scene.chart.LineChart;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.ComboBox;
+import java.util.ArrayList;
+
+import com.drivelabs.calculations.LapData;
+
+import java.io.IOException;
+import java.nio.file.Path;
 
 public class App extends Application {
 
@@ -98,48 +104,95 @@ public class App extends Application {
     }
     
 
-private VBox createTelemetryPage() {
+	private VBox createTelemetryPage() {
+	
+	    VBox page = new VBox(15);
+	
+	    Label title = new Label("Telemetry Analysis");
+	    Label lapLabel = new Label("Select Lap:");
+	
+	    ComboBox<LapData> lapSelector = new ComboBox<>();
+	
+	    lapSelector.setPromptText("Choose a lap");
+	
+	    try {
+	
+	        ArrayList<LapData> laps = IBTParser.loadLaps(
+	            Path.of("C:\\Users\\rorym\\OneDrive\\Documents\\iRacing\\telemetry\\fordmustanggt4_spa 2024 up 2026-12-06 12-34-07.ibt")
+	        );
+	
+	        lapSelector.getItems().addAll(laps);
+	
+	    } catch (IOException e) {
+	
+	        System.out.println("Could not load IBT file: " + e.getMessage());
+	
+	    }
+	    
+	    NumberAxis xAxis = new NumberAxis();
+	    xAxis.setLabel("Distance around lap (%)");
+	
+	    NumberAxis yAxis = new NumberAxis(0, 100, 10);
+	    yAxis.setLabel("Brake pressure (%)");
+	
+	    LineChart<Number, Number> brakeChart =
+	        new LineChart<>(xAxis, yAxis);
+	
+	    brakeChart.setTitle("Brake Pressure");
+	    brakeChart.setAnimated(false);
+	    brakeChart.setCreateSymbols(false);
+	    brakeChart.setLegendVisible(false);
+	
+	    brakeChart.setPrefHeight(250);
+	    brakeChart.setMaxHeight(250);
+	    
+	    page.getChildren().addAll(
+	        title,
+	        lapLabel,
+	        lapSelector,
+	        brakeChart
+	    );
+	    
 
-    VBox page = new VBox(15);
+		XYChart.Series<Number, Number> brakeSeries = new XYChart.Series<>();
+		
+		brakeSeries.setName("Brake Pressure");
+		
+		brakeChart.getData().add(brakeSeries);
+		
+		lapSelector.setOnAction(event -> {
+			
+		    LapData selectedLap = lapSelector.getValue();
+		
+		    if (selectedLap == null) {
+		        return;
+		    }
+		
+		    try {
+		        ArrayList<TelemetryPoint> points =
+		            IBTParser.loadBrakeData(
+		                Path.of("C:\\Users\\rorym\\OneDrive\\Documents\\iRacing\\telemetry\\fordmustanggt4_spa 2024 up 2026-12-06 12-34-07.ibt"),
+		                selectedLap.getLapNumber()
+		            );
+		
+		        brakeSeries.getData().clear();
+		
+		        for (TelemetryPoint point : points) {
+		            brakeSeries.getData().add(
+		                new XYChart.Data<>(
+		                    point.getDistance(),
+		                    point.getBrake()
+		                )
+		            );
+		        }
+		
+		    } catch (Exception e) {
+		        e.printStackTrace();
+		    }
+		});
 
-    Label title = new Label("Telemetry Analysis");
-    Label lapLabel = new Label("Select Lap:");
-
-    ComboBox<String> lapSelector = new ComboBox<>();
-
-    lapSelector.getItems().addAll(
-        "Lap 1 - 2:35.420",
-        "Lap 2 - 2:34.582",
-        "Lap 3 - 2:36.105"
-    );
-
-    lapSelector.setPromptText("Choose a lap");
-
-    NumberAxis xAxis = new NumberAxis();
-    xAxis.setLabel("Distance around lap (%)");
-
-    NumberAxis yAxis = new NumberAxis(0, 100, 10);
-    yAxis.setLabel("Brake pressure (%)");
-
-    LineChart<Number, Number> brakeChart =
-        new LineChart<>(xAxis, yAxis);
-
-    brakeChart.setTitle("Brake Pressure");
-    brakeChart.setAnimated(false);
-    brakeChart.setCreateSymbols(false);
-    brakeChart.setLegendVisible(false);
-
-    brakeChart.setPrefHeight(250);
-    brakeChart.setMaxHeight(250);
-    
-    page.getChildren().addAll(
-        title,
-        lapLabel,
-        lapSelector,
-        brakeChart
-    );
-
-    return page;
-}
+	
+	    return page;
+	}
 
 }

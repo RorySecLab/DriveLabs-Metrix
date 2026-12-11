@@ -1,4 +1,4 @@
-package com.drivelabs;
+package com.drivelabs.calculations;
 
 public class BrakingCalculator {
 
