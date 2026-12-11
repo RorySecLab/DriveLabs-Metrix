@@ -225,14 +225,21 @@ public class IBTParser {
 				        	    bufLen,
 				        	    i
 				        	) * 3.6;
+				        
+				        double speedLost = brakingStartSpeed - brakingEndSpeed;
+
+				        double averageDeceleration =
+				            ((brakingStartSpeed / 3.6) - (brakingEndSpeed / 3.6)) / duration;
 
 				        System.out.printf(
-				        	    "Event %d | Start: %.2fs | Duration: %.2fs | Speed: %.1f -> %.1f km/h%n",
+				        	    "Event %d | Start: %.2fs | Duration: %.2fs | Speed: %.1f -> %.1f km/h | Lost: %.1f km/h | Avg Decel: %.2f m/s²%n",
 				        	    brakingEvents,
 				        	    brakingStartTime,
 				        	    duration,
 				        	    brakingStartSpeed,
-				        	    brakingEndSpeed
+				        	    brakingEndSpeed,
+				        	    speedLost,
+				        	    averageDeceleration
 				        	);
 				    }
 				}
